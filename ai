@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>immospace.ai - Nie wieder eine Top-Immobilie verpassen</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fadeIn {
+            animation: fadeIn 0.6s ease-out;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-cyan-50 via-blue-50 to-white min-h-screen">
+    <div id="app"></div>
+
+    <script>
+        // Immobilien Demo-Daten
+        const demoImmobilien = {
+            kauf: [
+                { id: 1, titel: '3-Zimmer Wohnung Stadtfeld', preis: 180000, groesse: 75, preisProQm: 2400, ort: 'Magdeburg', plattform: 'ImmoScout24', score: 9.2 },
+                { id: 2, titel: 'Helle 2-Zimmer Altbau', preis: 145000, groesse: 65, preisProQm: 2231, ort: 'Magdeburg', plattform: 'Immowelt', score: 8.8 },
+                { id: 3, titel: 'Charmante 1-Zimmer Wohnung', preis: 95000, groesse: 42, preisProQm: 2262, ort: 'Magdeburg', plattform: 'Kleinanzeigen', score: 8.5 },
+                { id: 4, titel: '4-Zimmer Maisonette', preis: 295000, groesse: 95, preisProQm: 3105, ort: 'Magdeburg', plattform: 'ImmoScout24', score: 7.8 },
+                { id: 5, titel: 'Renovierungsbedürftige 3-Zimmer', preis: 120000, groesse: 80, preisProQm: 1500, ort: 'Magdeburg', plattform: 'Kleinanzeigen', score: 9.5, renovierung: true }
+            ],
+            miete: [
+                { id: 6, titel: '3-Zimmer Prenzlauer Berg', preis: 1450, groesse: 78, preisProQm: 19, ort: 'Berlin', plattform: 'ImmoScout24', score: 9.0 },
+                { id: 7, titel: '2-Zimmer Kreuzberg', preis: 1280, groesse: 62, preisProQm: 21, ort: 'Berlin', plattform: 'Immowelt', score: 8.7 },
+                { id: 8, titel: 'Neubau Friedrichshain', preis: 1390, groesse: 70, preisProQm: 20, ort: 'Berlin', plattform: 'Kleinanzeigen', score: 8.9 },
+                { id: 9, titel: 'WG-Zimmer Mitte', preis: 550, groesse: 18, preisProQm: 31, ort: 'Berlin', plattform: 'ImmoScout24', score: 7.5 },
+                { id: 10, titel: '1-Zimmer Charlottenburg', preis: 890, groesse: 35, preisProQm: 25, ort: 'Berlin', plattform: 'Immowelt', score: 8.3 }
+            ]
+        };
+
+        // State
+        let currentView = 'landing';
+        let selectedPaket = null;
+        let showResults = false;
+        let suchkriterien = {
+            typ: 'kauf',
+            ort: '',
+            maxPreis: '',
+            minGroesse: '',
+            maxPreisProQm: '',
+            freitext: ''
+        };
+
+        // Pakete
+        const pakete = [
+            {
+                id: 'investor',
+                titel: 'Investor Paket',
+                beschreibung: 'Komplett-Lösung für Immobilien-Investoren',
+                preis: '24,99€',
+                preisDetails: 'pro Monat',
+                features: [
+                    'Kapitalanlage-Scout (Rendite-Fokus)',
+                    'Renovierungs-Assistent integriert',
+                    'CRM für deine Objekte',
+                    'Watchlist-Funktion',
+                    'Preis/m² & ROI-Analyse',
+                    'Portfolio-Management'
+                ],
+                premium: true
+            },
+            {
+                id: 'mieter',
+                titel: 'Mietsuche Paket',
+                beschreibung: 'Sei der Erste bei neuen Mietwohnungen',
+                preis: '7,99€',
+                preisDetails: 'pro Monat',
+                features: [
+                    'Echtzeit-Benachrichtigung',
+                    'Alle relevanten Portale',
+                    'Bewirb dich als Erster',
+                    'Filter nach Warmmiete & Größe',
+                    'Perfekt für umkämpfte Märkte',
+                    'Direkte Links zur Bewerbung'
+                ],
+                beliebt: true
+            },
+            {
+                id: 'eigentuemer',
+                titel: 'Eigentümer Paket',
+                beschreibung: 'Verkaufe oder vermiete professionell',
+                preis: '9,99€',
+                preisDetails: 'pro Monat',
+                features: [
+                    'Professionelles Exposé',
+                    'Hochwertige Fotos',
+                    'Veröffentlichung auf allen Plattformen',
+                    'Optimierte Anzeigentexte',
+                    'Verwaltung aller Anfragen',
+                    'Bis zum Abschluss'
+                ]
+            }
+        ];
+
+        function starteKonfigurator(paket) {
+            selectedPaket = paket;
+            currentView = 'konfigurator';
+            
+            // Setze Typ basierend auf Paket
+            if (paket.id === 'mieter') suchkriterien.typ = 'miete';
+            else if (paket.id === 'investor') suchkriterien.typ = 'kauf';
+            
+            render();
+        }
+
+        function zurueck() {
+            currentView = 'landing';
+            selectedPaket = null;
+            showResults = false;
+            render();
+        }
+
+        function starteDemo() {
+            showResults = true;
+            render();
+        }
+
+        function gefiltereImmobilien() {
+            return demoImmobilien[suchkriterien.typ].filter(immo => {
+                if (suchkriterien.ort && !immo.ort.toLowerCase().includes(suchkriterien.ort.toLowerCase())) return false;
+                if (suchkriterien.maxPreis && immo.preis > parseInt(suchkriterien.maxPreis)) return false;
+                if (suchkriterien.minGroesse && immo.groesse < parseInt(suchkriterien.minGroesse)) return false;
+                if (suchkriterien.maxPreisProQm && immo.preisProQm > parseInt(suchkriterien.maxPreisProQm)) return false;
+                return true;
+            }).sort((a, b) => b.score - a.score);
+        }
+
+        function render() {
+            const app = document.getElementById('app');
+            
+            if (currentView === 'landing') {
+                app.innerHTML = `
+                    <div class="container mx-auto px-4 py-16">
+                        <div class="text-center mb-16">
+                            <div class="inline-flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-700 text-white px-4 py-2 rounded-full mb-6 shadow-lg">
+                                <span class="font-semibold">⚡ immospace.ai</span>
+                            </div>
+                            <h1 class="text-5xl md:text-7xl font-bold text-gray-900 mb-6 leading-tight">
+                                Nie wieder eine
+                                <span class="bg-gradient-to-r from-cyan-600 to-blue-700 bg-clip-text text-transparent"> Top-Immobilie </span>
+                                verpassen
+                            </h1>
+                            <p class="text-xl md:text-2xl text-gray-700 max-w-3xl mx-auto mb-8">
+                                Dein persönlicher KI-Agent durchsucht 24/7 alle relevanten Portale und findet die perfekten Immobilien für dich
+                            </p>
+                            <div class="flex items-center justify-center gap-8 text-gray-600">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-cyan-600">✓</span>
+                                    <span>Alle Portale</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-cyan-600">✓</span>
+                                    <span>24/7 Suche</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-cyan-600">✓</span>
+                                    <span>KI-gestützt</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto mb-16">
+                            ${pakete.map(paket => `
+                                <div class="relative bg-white rounded-3xl p-8 border-2 ${paket.beliebt ? 'border-cyan-500 scale-105 shadow-2xl' : paket.premium ? 'border-blue-600 shadow-xl' : 'border-gray-200 shadow-lg'} hover:scale-105 transition-all duration-300">
+                                    ${paket.beliebt ? '<div class="absolute -top-4 left-1/2 transform -translate-x-1/2"><span class="bg-gradient-to-r from-cyan-400 to-cyan-600 text-white px-4 py-1 rounded-full text-xs font-bold shadow-lg">⭐ BELIEBT</span></div>' : ''}
+                                    ${paket.premium ? '<div class="absolute -top-4 left-1/2 transform -translate-x-1/2"><span class="bg-gradient-to-r from-blue-500 to-blue-700 text-white px-4 py-1 rounded-full text-xs font-bold shadow-lg">👑 PREMIUM</span></div>' : ''}
+                                    
+                                    <div class="bg-gradient-to-br from-cyan-400 to-blue-900 w-16 h-16 rounded-2xl flex items-center justify-center mb-6 text-white shadow-lg text-2xl">
+                                        ${paket.id === 'investor' ? '📈' : paket.id === 'mieter' ? '🏠' : '📤'}
+                                    </div>
+
+                                    <h3 class="text-2xl font-bold text-gray-900 mb-3">${paket.titel}</h3>
+                                    <p class="text-gray-600 mb-6">${paket.beschreibung}</p>
+
+                                    <div class="mb-6">
+                                        <div class="flex items-baseline gap-2">
+                                            <span class="text-5xl font-bold bg-gradient-to-r from-cyan-600 to-blue-700 bg-clip-text text-transparent">${paket.preis}</span>
+                                            <span class="text-gray-500">/ ${paket.preisDetails}</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="space-y-3 mb-8">
+                                        ${paket.features.map(f => `
+                                            <div class="flex items-start gap-3">
+                                                <span class="text-cyan-600 text-lg">✓</span>
+                                                <span class="text-gray-700 text-sm">${f}</span>
+                                            </div>
+                                        `).join('')}
+                                    </div>
+
+                                    <button onclick="starteKonfigurator(pakete[${pakete.indexOf(paket)}])" class="w-full bg-gradient-to-r from-blue-700 to-blue-900 text-white py-4 rounded-xl font-bold text-lg hover:shadow-2xl transition-all">
+                                        Jetzt testen →
+                                    </button>
+                                </div>
+                            `).join('')}
+                        </div>
+
+                        <div class="max-w-4xl mx-auto text-center">
+                            <div class="bg-white rounded-2xl p-8 border-2 border-gray-200 shadow-lg">
+                                <h3 class="text-2xl font-bold text-gray-900 mb-6">Warum immospace.ai?</h3>
+                                <div class="grid md:grid-cols-3 gap-8">
+                                    <div>
+                                        <div class="text-5xl mb-4">⚡</div>
+                                        <h4 class="font-bold text-gray-900 mb-2">Blitzschnell</h4>
+                                        <p class="text-gray-600 text-sm">Neue Angebote in Sekunden</p>
+                                    </div>
+                                    <div>
+                                        <div class="text-5xl mb-4">🤖</div>
+                                        <h4 class="font-bold text-gray-900 mb-2">KI-Powered</h4>
+                                        <p class="text-gray-600 text-sm">Intelligente Bewertung</p>
+                                    </div>
+                                    <div>
+                                        <div class="text-5xl mb-4">🎯</div>
+                                        <h4 class="font-bold text-gray-900 mb-2">Präzise</h4>
+                                        <p class="text-gray-600 text-sm">Nur passende Angebote</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else {
+                const results = gefiltereImmobilien();
+                app.innerHTML = `
+                    <div class="container mx-auto px-4 py-16">
+                        <button onclick="zurueck()" class="text-blue-700 hover:text-blue-800 mb-8 flex items-center gap-2 font-semibold">
+                            ← Zurück zur Übersicht
+                        </button>
+
+                        <div class="max-w-6xl mx-auto">
+                            <div class="bg-white rounded-3xl p-8 border-2 border-gray-200 shadow-xl">
+                                <h2 class="text-4xl font-bold text-gray-900 mb-4">${selectedPaket.titel}</h2>
+                                <p class="text-gray-600 mb-8 text-lg">${selectedPaket.beschreibung}</p>
+
+                                <div class="grid lg:grid-cols-2 gap-8">
+                                    <div>
+                                        <div class="bg-cyan-50 border-2 border-cyan-500 rounded-2xl p-6 mb-6">
+                                            <h3 class="text-xl font-bold text-gray-900 mb-4">🔍 Demo: Finde passende Immobilien</h3>
+                                            <p class="text-gray-700 text-sm mb-6">Teste jetzt mit echten Daten wie unser KI-Agent für dich arbeitet</p>
+
+                                            <div class="space-y-4">
+                                                ${selectedPaket.id === 'eigentuemer' ? `
+                                                    <div>
+                                                        <label class="block text-sm font-semibold text-gray-700 mb-2">Immobilientyp</label>
+                                                        <select onchange="suchkriterien.typ = this.value; render()" class="w-full px-4 py-3 bg-white border-2 border-gray-200 rounded-lg text-gray-900">
+                                                            <option value="kauf" ${suchkriterien.typ === 'kauf' ? 'selected' : ''}>Kaufen</option>
+                                                            <option value="miete" ${suchkriterien.typ === 'miete' ? 'selected' : ''}>Mieten</option>
+                                                        </select>
+                                                    </div>
+                                                ` : ''}
+
+                                                <div>
+                                                    <label class="block text-sm font-semibold text-gray-700 mb-2">📍 Standort</label>
+                                                    <input type="text" oninput="suchkriterien.ort = this.value" value="${suchkriterien.ort}" placeholder="Stadt eingeben (Google Places kommt später)..." class="w-full px-4 py-3 bg-white border-2 border-gray-200 rounded-lg text-gray-900 placeholder-gray-400 focus:ring-2 focus:ring-cyan-500">
+                                                </div>
+
+                                                <div>
+                                                    <label class="block text-sm font-semibold text-gray-700 mb-2">💰 Max. ${suchkriterien.typ === 'kauf' ? 'Kaufpreis' : 'Warmmiete'}</label>
+                                                    <input type="number" oninput="suchkriterien.maxPreis = this.value" value="${suchkriterien.maxPreis}" placeholder="Optional" class="w-full px-4 py-3 bg-white border-2 border-gray-200 rounded-lg text-gray-900">
+                                                </div>
+
+                                                ${suchkriterien.typ === 'kauf' ? `
+                                                    <div>
+                                                        <label class="block text-sm font-semibold text-gray-700 mb-2">Max. Preis pro m²</label>
+                                                        <input type="number" oninput="suchkriterien.maxPreisProQm = this.value" value="${suchkriterien.maxPreisProQm}" placeholder="z.B. 2500" class="w-full px-4 py-3 bg-white border-2 border-gray-200 rounded-lg text-gray-900">
+                                                    </div>
+                                                ` : ''}
+
+                                                <div>
+                                                    <label class="block text-sm font-semibold text-gray-700 mb-2">📏 Min. Wohnfläche (m²)</label>
+                                                    <input type="number" oninput="suchkriterien.minGroesse = this.value" value="${suchkriterien.minGroesse}" placeholder="Optional" class="w-full px-4 py-3 bg-white border-2 border-gray-200 rounded-lg text-gray-900">
+                                                </div>
+
+                                                <div>
+                                                    <label class="block text-sm font-semibold text-gray-700 mb-2">💬 Weitere Wünsche</label>
+                                                    <textarea oninput="suchkriterien.freitext = this.value" rows="4" placeholder="z.B. 'Balkon', 'Stellplatz', 'ruhige Lage'..." class="w-full px-4 py-3 bg-white border-2 border-gray-200 rounded-lg text-gray-900 placeholder-gray-400 resize-none">${suchkriterien.freitext}</textarea>
+                                                </div>
+
+                                                <button onclick="starteDemo()" class="w-full bg-gradient-to-r from-blue-700 to-blue-900 text-white py-4 rounded-xl font-bold text-lg hover:shadow-2xl transition-all mt-6">
+                                                    🔍 Immobilien finden
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        ${!showResults ? `
+                                            <div class="bg-gray-50 rounded-2xl p-8 border-2 border-gray-200 text-center">
+                                                <div class="bg-cyan-100 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4 text-4xl">🔍</div>
+                                                <h3 class="text-xl font-bold text-gray-900 mb-3">Bereit zum Testen?</h3>
+                                                <p class="text-gray-600">Gib links deine Suchkriterien ein und erlebe wie unser KI-Agent arbeitet</p>
+                                            </div>
+                                        ` : `
+                                            <div>
+                                                <div class="flex items-center justify-between mb-4">
+                                                    <h3 class="text-xl font-bold text-gray-900">🔔 Gefundene Immobilien</h3>
+                                                    <span class="bg-cyan-100 text-cyan-700 px-3 py-1 rounded-full text-sm font-bold">${results.length} Treffer</span>
+                                                </div>
+
+                                                <div class="space-y-4 max-h-[600px] overflow-y-auto">
+                                                    ${results.map(immo => `
+                                                        <div class="bg-white rounded-xl p-5 border-2 border-gray-200 hover:border-cyan-500 hover:shadow-lg transition-all">
+                                                            <div class="flex items-start justify-between mb-3">
+                                                                <div class="flex-1">
+                                                                    <h4 class="font-bold text-gray-900 mb-1">${immo.titel}</h4>
+                                                                    <div class="text-xs text-gray-500">
+                                                                        <span class="bg-gray-100 px-2 py-1 rounded">${immo.plattform}</span>
+                                                                        ${immo.renovierung ? '<span class="bg-purple-100 text-purple-700 px-2 py-1 rounded ml-1">🔧 Renovierung</span>' : ''}
+                                                                    </div>
+                                                                </div>
+                                                                <div class="bg-cyan-100 text-cyan-700 px-3 py-1 rounded-full text-sm font-bold">⭐ ${immo.score}</div>
+                                                            </div>
+
+                                                            <div class="grid grid-cols-3 gap-3 mb-3 text-sm">
+                                                                <div>
+                                                                    <div class="text-gray-500 text-xs">Preis</div>
+                                                                    <div class="font-bold text-cyan-600">${immo.preis.toLocaleString('de-DE')} €${suchkriterien.typ === 'miete' ? '/M' : ''}</div>
+                                                                </div>
+                                                                <div>
+                                                                    <div class="text-gray-500 text-xs">Größe</div>
+                                                                    <div class="font-bold text-gray-900">${immo.groesse} m²</div>
+                                                                </div>
+                                                                <div>
+                                                                    <div class="text-gray-500 text-xs">€/m²</div>
+                                                                    <div class="font-bold text-gray-900">${immo.preisProQm.toLocaleString('de-DE')} €</div>
+                                                                </div>
+                                                            </div>
+
+                                                            <div class="flex items-center justify-between">
+                                                                <span class="text-gray-600 text-sm">📍 ${immo.ort}</span>
+                                                                <button class="bg-gradient-to-r from-blue-700 to-blue-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:shadow-lg transition-all">Details</button>
+                                                            </div>
+                                                        </div>
+                                                    `).join('')}
+                                                </div>
+
+                                                <div class="mt-6 bg-green-50 border-2 border-green-500 rounded-xl p-4">
+                                                    <p class="text-green-700 text-sm text-center font-semibold">✅ So würdest du täglich die besten Angebote erhalten!</p>
+                                                </div>
+                                            </div>
+                                        `}
+                                    </div>
+                                </div>
+
+                                <div class="mt-8 bg-blue-50 border-2 border-blue-500 rounded-xl p-6">
+                                    <h4 class="font-bold text-gray-900 mb-3 text-lg">💰 ${selectedPaket.titel} - ${selectedPaket.preis}/Monat</h4>
+                                    <p class="text-gray-700 mb-4">Erlebe die volle Power mit Echtzeit-Benachrichtigungen und exklusiven Features!</p>
+                                    <button class="w-full bg-gradient-to-r from-blue-700 to-blue-900 text-white py-4 rounded-xl font-bold text-lg hover:shadow-2xl transition-all">
+                                        Jetzt für ${selectedPaket.preis}/Monat starten
+                                    </button>
+                                    <p class="text-xs text-gray-500 text-center mt-3">Jederzeit kündbar • Keine Vertragslaufzeit</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        // Initial render
+        render();
+    </script>
+</body>
+</html>
